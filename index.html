@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>光伏 · 储能 · 并网</title>
+    <script>
+      // 先于样式应用主题，避免闪一下
+      try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage" aria-label="三维场景"></div>
+
+      <header class="topbar">
+        <div class="brand card">
+          <div class="logo-mark">光</div>
+          <div class="brand-text">
+            <div class="brand-name">光伏 · 储能 · 并网</div>
+            <div class="brand-sub">12 kWp 光伏 + 15 kWh 储能</div>
+          </div>
+        </div>
+        <nav class="chapters card" id="chapters" aria-label="章节"></nav>
+        <button class="tb-round" id="theme" title="切换深色 / 浅色" aria-label="切换深色或浅色"></button>
+      </header>
+
+      <aside class="panel card" id="panel" aria-live="off"></aside>
+
+      <div class="legend card" id="legend"></div>
+
+      <section class="dock card" id="dock" aria-label="时间与天气"></section>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
