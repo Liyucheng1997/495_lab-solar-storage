@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
     <title>光伏 · 储能 · 并网</title>
     <script>
       // 先于样式应用主题，避免闪一下
@@ -11,6 +12,7 @@
   </head>
   <body>
     <div id="app">
+      <div id="loading" role="status">正在加载光伏庭院…</div>
       <div id="stage" aria-label="三维场景"></div>
 
       <header class="topbar">
@@ -22,6 +24,11 @@
           </div>
         </div>
         <nav class="chapters card" id="chapters" aria-label="章节"></nav>
+        <button class="tb-round" id="tags" title="隐藏标注和庭院能量流" aria-label="显示标注和庭院能量流" aria-pressed="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/>
+          </svg>
+        </button>
         <button class="tb-round" id="theme" title="切换深色 / 浅色" aria-label="切换深色或浅色"></button>
       </header>
 

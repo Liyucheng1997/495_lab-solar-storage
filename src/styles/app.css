@@ -22,6 +22,8 @@
 
 #app { position: relative; display: block; }
 #stage { position: absolute; inset: 0; transition: opacity 0.22s ease-out; }
+#loading { position: absolute; top: 48%; left: 50%; transform: translateX(-50%); color: var(--text-2); z-index: 1; }
+.hide-tags .labels, .hide-tags ~ .legend, #tags[aria-pressed="true"] .slash { display: none; }
 #stage.swap { opacity: 0; }
 #stage canvas { display: block; outline: none; touch-action: none; }
 .labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -183,6 +185,7 @@ button.tag:hover { box-shadow: var(--shadow-lift); color: var(--primary); }
   .brand { height: 44px; }
   .brand-sub { display: none; }
   .tb-round { width: 44px; height: 44px; margin-left: auto; }
+  #theme { margin-left: 0; }
   .chapters { order: 5; width: 100%; margin: 0; }
   .chapters button { height: 34px; padding: 0 13px; flex: 1; }
   .panel { top: auto; left: 8px; right: 8px; bottom: 120px; width: auto; height: 34vh; padding: 16px 18px 20px; }
@@ -193,5 +196,13 @@ button.tag:hover { box-shadow: var(--shadow-lift); color: var(--primary); }
   .clock { flex: 1; }
   .dock [data-k="speed"] { display: none; }
   .legend { display: none; }
+  .tag-val { display: none; }
+}
+
+@media (max-width: 650px), (min-width: 861px) and (max-width: 1260px), (max-height: 720px) {
+  .tag { height: 19px; font-size: 10px; padding: 0 5px; gap: 3px; }
+  .tag .dot { width: 6px; height: 6px; }
+}
+@media (min-width: 861px) and (max-width: 1060px) {
   .tag-val { display: none; }
 }

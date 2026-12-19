@@ -16,15 +16,22 @@ const getDay = () => (days[state.weather] ??= simulateDay(state.weather));
 
 const host = document.getElementById("stage");
 const stage = createStage(host);
-const world = createWorld({ envMap: stage.envMap });
-const cell = createCell({ envMap: stage.envMap });
-const battery = createBattery({ envMap: stage.envMap });
+const loading = document.getElementById("loading");
+const env = { envMap: stage.envMap };
+const [world, cell, battery] = await Promise.all([
+  createWorld(), createCell(env), createBattery(env),
+]).catch((error) => {
+  loading.textContent = "模型加载失败，请刷新页面重试";
+  throw error;
+});
+loading.remove();
 const views = { overview: world.views.overview, use: world.views.use, grid: world.views.grid, cell: cell.view, battery: battery.view };
 
 const ui = createUI({
   state, getDay,
   on: {
     chapter: setChapter,
+    overlays(visible) { world.overlays.visible = visible; },
     time(t) { state.t = t; },
     play(p) { state.playing = p; },
     weather(w) { state.weather = w; ui.syncControls(); ui.refreshDay(); },
@@ -62,9 +69,11 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(() => { ui.refreshDay(); stage.setInsets(ui.insets()); stage.refit(); }, 150);
 });
 
-const clock = new THREE.Clock();
+const clock = new THREE.Timer();
+clock.connect(document);
 let elapsed = 0;
 function frame(forceDt) {
+  clock.update();
   const dt = forceDt ?? Math.min(0.05, clock.getDelta());
   elapsed += dt;
   if (state.playing) state.t = (state.t + SPEED[state.speed] * dt) % 24;
@@ -72,10 +81,14 @@ function frame(forceDt) {
   const sun = sunAt(state.t);
   const scene = stage.view?.scene;
   if (scene === world.scene) {
+    stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    stage.renderer.toneMappingExposure = 0.99;
     world.update(s, sun, state.weather, elapsed, dt, views[state.chapter].show);
     // 白天只让太阳和受光的白墙微微溢光；入夜后阈值降下来，能量流和窗灯才会发光
-    stage.bloom.threshold = THREE.MathUtils.lerp(0.5, 1.0, THREE.MathUtils.smoothstep(sun.height, -0.1, 0.15));
+    stage.bloom.threshold = THREE.MathUtils.lerp(0.75, 2.35, THREE.MathUtils.smoothstep(sun.height, -0.1, 0.15));
   } else {
+    stage.renderer.toneMapping = THREE.NeutralToneMapping;
+    stage.renderer.toneMappingExposure = 1;
     (scene === cell.scene ? cell : battery).update(s, elapsed, dt);
     stage.bloom.threshold = 1.05; // 剖面里只让灯泡溢光，否则浅色的硅层会整片发白
   }

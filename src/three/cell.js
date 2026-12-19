@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { loadModel } from "./model.js";
+import modelUrl from "../../models/cell.glb?url";
 import { mat, box, canvasTex, Flow, tag, setTag, radialTex } from "./util.js";
 
 // ---------------------------------------------------------------------------
@@ -26,10 +28,12 @@ function tailGeometry(waves, amp) {
   return new THREE.BufferGeometry().setFromPoints(pts);
 }
 
-export function createCell({ envMap }) {
+export async function createCell({ envMap }) {
   const scene = new THREE.Scene();
   scene.environment = envMap;
-  scene.environmentIntensity = 0.28;
+  const { model } = await loadModel(modelUrl);
+  scene.add(model);
+  scene.environmentIntensity = 0.43;
   scene.background = new THREE.Color(0xf5f5f7);
   const labelEls = [];
   const addTag = (t, x, y, z, cx = 0.5, cy = 0.5) => { t.position.set(x, y, z); t.center.set(cx, cy); scene.add(t); labelEls.push(t.element); return t; };
@@ -40,6 +44,7 @@ export function createCell({ envMap }) {
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+  key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.03;
   scene.add(key);
   // 接触阴影：一团很淡的椭圆，让剖面有落脚处
@@ -52,10 +57,6 @@ export function createCell({ envMap }) {
   scene.add(floor);
 
   // ---- 各层 ----
-  const layer = (y0, y1, material) => box(W, y1 - y0, D, material, 0, (y0 + y1) / 2, 0);
-  const metal = mat(0xc3c7cf, { roughness: 0.35, metalness: 0.85 });
-  scene.add(layer(0, Y.back, metal));
-  scene.add(layer(Y.back, Y.pTop, mat(0xe2b7a3, { roughness: 0.7 })));
   const depTex = canvasTex(1536, 64, (g, w, h) => {
     g.fillStyle = "#eeeef2"; g.fillRect(0, 0, w, h);
     g.font = "600 22px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
@@ -76,11 +77,8 @@ export function createCell({ envMap }) {
   dep.position.y = (Y.pTop + Y.depTop) / 2;
   dep.castShadow = true;
   scene.add(dep);
-  scene.add(layer(Y.depTop, Y.nTop, mat(0xa6bbe6, { roughness: 0.7 })));
-  scene.add(layer(Y.nTop, Y.arc, mat(0x1c2a52, { roughness: 0.25, metalness: 0.3 })));
-  for (const x of FINGERS) scene.add(box(0.5, Y.finger - Y.arc, D, metal, x, (Y.arc + Y.finger) / 2, 0));
   const eva = box(W, Y.glass0 - Y.arc, D, new THREE.MeshStandardMaterial({ color: 0xdfeef2, transparent: true, opacity: 0.16, roughness: 0.4, depthWrite: false }), 0, (Y.arc + Y.glass0) / 2, 0, false);
-  const glass = box(W, Y.glass1 - Y.glass0, D, new THREE.MeshPhysicalMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0, clearcoat: 1, depthWrite: false }), 0, (Y.glass0 + Y.glass1) / 2, 0, false);
+  const glass = box(W, Y.glass1 - Y.glass0, D, new THREE.MeshPhysicalMaterial({ color: 0x8acff4, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0, clearcoat: 1, depthWrite: false }), 0, (Y.glass0 + Y.glass1) / 2, 0, false);
   scene.add(eva, glass);
 
   // ---- 外电路 ----
@@ -99,7 +97,6 @@ export function createCell({ envMap }) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 20), lampMat);
   lamp.position.set(0, yW + 0.55, zW + 0.12);
   scene.add(lamp);
-  scene.add(box(0.62, 0.42, 0.62, mat(0x8f949c, { roughness: 0.4, metalness: 0.6 }), 0, yW - 0.05, zW + 0.12));
 
   // ---- 粒子池 ----
   const sph = new THREE.SphereGeometry(1, 16, 12);
@@ -171,6 +168,23 @@ export function createCell({ envMap }) {
     load: addTag(tag("负载", { color: "load" }), 0, yW - 0.75, FRONT, 0.5, 0),
     sun: addTag(tag("阳光", { color: "pv" }), -3.6, 8.3, FRONT, 0.5, 0.5),
   };
+
+  // 小屏用短名称，并把相邻三层的标注错开，避免盖住薄薄的 PN 结。
+  const compact = matchMedia("(max-width: 650px), (min-width: 861px) and (max-width: 1260px), (max-height: 720px)");
+  const names = { glass: "玻璃", n: "N 型硅", pn: "PN 结", p: "P 型硅", back: "正极", finger: "负极" };
+  const full = Object.fromEntries(Object.keys(names).map((id) => [id, tags[id].userData.name.textContent]));
+  function layoutLabels() {
+    const small = compact.matches;
+    for (const id in names) tags[id].userData.name.textContent = small ? names[id] : full[id];
+    tags.glass.position.y = small ? 5.85 : (Y.glass0 + Y.glass1) / 2;
+    tags.n.position.y = small ? 4.41 : 3.98;
+    tags.pn.position.y = small ? 3.03 : 3.3;
+    tags.p.position.y = small ? 1.63 : 1.75;
+    tags.finger.position.x = small ? -7.52 : -7.75;
+    tags.back.position.x = small ? 7.52 : 7.75;
+  }
+  compact.addEventListener("change", layoutLabels);
+  layoutLabels();
 
   function update(s, elapsed, dt) {
     const k = Math.min(1.1, s.G / 1000);
@@ -247,6 +261,6 @@ export function createCell({ envMap }) {
 
   return {
     scene, update,
-    view: { scene, labelEls, target: [0, 2.5, 0], dir: [0.16, 0.2, 1], dist: 30, fit: [21, 15.5], minPolar: 0.9, maxPolar: 1.75, azimuth: [-0.75, 0.75] },
+    view: { scene, labelEls, target: [0, 2.5, 0], dir: [0.17, 0.28, 1], dist: 30, fit: [22.5, 15.5], minPolar: 0.9, maxPolar: 1.75, azimuth: [-0.75, 0.75] },
   };
 }

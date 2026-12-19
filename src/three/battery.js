@@ -1,5 +1,7 @@
 import * as THREE from "three";
-import { C, mat, box, Flow, tag, setTag, radialTex } from "./util.js";
+import { loadModel } from "./model.js";
+import modelUrl from "../../models/battery.glb?url";
+import { C, box, Flow, tag, setTag, radialTex } from "./util.js";
 
 // ---------------------------------------------------------------------------
 // 储能：一只磷酸铁锂电芯的剖面
@@ -14,10 +16,12 @@ const rowY = (j) => SLAB + (PITCH - SLAB) / 2 + j * PITCH;
 const anodeX = (c) => -5.6 + c * 0.55, cathodeX = (c) => 2.3 + c * 0.55;
 const IONS = 36;
 
-export function createBattery({ envMap }) {
+export async function createBattery({ envMap }) {
   const scene = new THREE.Scene();
   scene.environment = envMap;
-  scene.environmentIntensity = 0.28;
+  const { model } = await loadModel(modelUrl);
+  scene.add(model);
+  scene.environmentIntensity = 0.43;
   scene.background = new THREE.Color(0xf5f5f7);
   const labelEls = [];
   const addTag = (t, x, y, z, cx = 0.5, cy = 0.5) => { t.position.set(x, y, z); t.center.set(cx, cy); scene.add(t); labelEls.push(t.element); return t; };
@@ -28,6 +32,7 @@ export function createBattery({ envMap }) {
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+  key.shadow.camera.updateProjectionMatrix();
   key.shadow.normalBias = 0.03;
   scene.add(key);
   // 接触阴影：一团很淡的椭圆，让剖面有落脚处
@@ -40,19 +45,7 @@ export function createBattery({ envMap }) {
   scene.add(floor);
 
   // ---- 结构 ----
-  scene.add(box(0.3, H, D, mat(0xc98f63, { roughness: 0.35, metalness: 0.8 }), -6.15, H / 2, 0));  // 铜箔
-  scene.add(box(0.3, H, D, mat(0xc9ccd3, { roughness: 0.35, metalness: 0.85 }), 6.15, H / 2, 0));  // 铝箔
-  const graphite = mat(0x4b5059, { roughness: 0.55, metalness: 0.2 });
-  const lfp = mat(0xa39c8a, { roughness: 0.75 });
-  const sep = mat(0xfafafa, { roughness: 0.9 });
-  for (let i = 0; i <= ROWS; i++) {
-    const y = SLAB / 2 + i * PITCH;
-    scene.add(box(4, SLAB, D, graphite, -4, y, 0));                                  // 石墨片层
-    for (let c = 0; c < COLS; c++) scene.add(box(0.47, SLAB, D, lfp, cathodeX(c), y, 0)); // 磷酸铁锂晶格
-    scene.add(box(0.26, SLAB, D, sep, 0, y, 0));                                     // 隔膜（留出孔道）
-  }
-  scene.add(box(4.04, H, D - 0.3, new THREE.MeshStandardMaterial({ color: 0xcfe6ee, transparent: true, opacity: 0.32, roughness: 0.3, depthWrite: false }), 0, H / 2, -0.1, false)); // 电解液
-  scene.add(box(12.6, 0.16, D + 0.3, mat(0xe3e4e8, { roughness: 0.6 }), 0, -0.08, 0)); // 壳体底
+  scene.add(box(4.04, H, D - 0.3, new THREE.MeshStandardMaterial({ color: 0x80dbf4, transparent: true, opacity: 0.32, roughness: 0.3, depthWrite: false }), 0, H / 2, -0.1, false)); // 电解液
 
   // ---- 外电路 ----
   const yTop = 7.1, z = FRONT - 0.2;
@@ -61,13 +54,12 @@ export function createBattery({ envMap }) {
   current.line.material = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.5 });
   current.line.castShadow = true;
   scene.add(current.group);
-  scene.add(box(2.3, 1.05, 0.8, mat(0xf5f5f7, { roughness: 0.45 }), 0, yTop, z));
   const led = new THREE.MeshBasicMaterial({ color: 0x2b2f36 });
-  scene.add(box(1.3, 0.1, 0.03, led, 0, yTop - 0.22, z + 0.41, false));
+  scene.add(box(1.3, 0.1, 0.03, led, 0, yTop - 0.22, z + 0.49, false));
 
   // ---- 锂离子 ----
   const ionGeo = new THREE.SphereGeometry(0.155, 18, 14);
-  const ionMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.batt).multiplyScalar(1.25) });
+  const ionMat = new THREE.MeshStandardMaterial({ color: 0x11dfb3, emissive: C.batt, emissiveIntensity: 0.38, roughness: 0.21, metalness: 0.12 });
   const sites = { a: [], c: [] }; // 两侧可嵌入的位置：{x, y, row, col, ion}
   for (let j = 0; j < ROWS; j++) for (let c = 0; c < COLS; c++) {
     sites.a.push({ x: anodeX(c), y: rowY(j), row: j, col: c, ion: null });

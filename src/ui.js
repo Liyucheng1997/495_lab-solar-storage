@@ -419,6 +419,14 @@ export function createUI({ state, getDay, on }) {
   });
   syncTheme();
 
+  const tags = $("tags");
+  tags.addEventListener("click", () => {
+    const hidden = $("stage").classList.toggle("hide-tags");
+    tags.setAttribute("aria-pressed", String(!hidden));
+    tags.title = hidden ? "显示标注和庭院能量流" : "隐藏标注和庭院能量流";
+    on.overlays(!hidden);
+  });
+
   // 面板
   const ctx = { getDay, onScrub: (t) => on.time(t), onNoon: () => on.time(12.25) };
   const panels = {};
